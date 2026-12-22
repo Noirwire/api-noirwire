@@ -471,6 +471,28 @@ describe("the relayer route", () => {
     expect(koraCallsOf("estimateTransactionFee")).toHaveLength(1);
   });
 
+  it("prices by the 144-byte account the rollup served, whatever its trailing bytes hold, and by no other size", () => {
+    const capturedAt = 1_797_873_630;
+    const captured = {
+      ...magicblockAccount(150, 5, { now: clock }),
+      data: Buffer.from(
+        "eaa10e24acef0fe8000000000000000000000000000000000000000000000000000000000000000001c6ad3e841d9c0f248adff90cf776f839fd59f1cbd8ffbc8f9402883ea16e8420052d455501000000000000000000000008000000de5f296b00000000de5f296b000000000000000000000000000000000000000074227025000000008e7c9e99a2010000000000",
+        "hex",
+      ),
+    };
+    const usable = (data: Buffer) => decodeMagicblockPrice({ ...captured, data }, capturedAt + 5);
+    expect(captured.data).toHaveLength(144);
+    expect(usable(captured.data)).toBeCloseTo(57.25564165, 8);
+    const noisy = Buffer.from(captured.data);
+    noisy.fill(0xab, 133);
+    expect(usable(noisy)).toBe(usable(captured.data));
+    for (const length of [0, 133, 135, 143, 145]) {
+      const sized = Buffer.alloc(length);
+      captured.data.copy(sized, 0, 0, Math.min(length, 144));
+      expect(usable(sized), `${length} bytes`).toBeNull();
+    }
+  });
+
   it("prices nothing by a price that is stale, unverified, malformed or not MagicBlock's", async () => {
     const at = { now: clock };
     const usable = (account: ReturnType<typeof magicblockAccount> | null) =>

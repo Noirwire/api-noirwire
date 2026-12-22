@@ -53,12 +53,13 @@ const MAX_CLOCK_SKEW_SECONDS = 5;
  */
 export const MIN_SOL_PRICE_USD = 50;
 
-// PriceUpdateV3, 134 bytes: 8 discriminator, 32 write authority, 1
+// PriceUpdateV3, 134 bytes (144 since 2026-12-17, the extra bytes unread): 8 discriminator, 32 write authority, 1
 // verification level (1 = fully verified), then feed id 32 (the account's
 // own address), price i64, exponent i32 (the number of decimals, positive),
 // publish time i64.
 const DISCRIMINATOR = [234, 161, 14, 36, 172, 239, 15, 232];
-const ACCOUNT_LENGTH = 134;
+const ORIGINAL_ACCOUNT_LENGTH = 134;
+const RESIZED_ACCOUNT_LENGTH = 144;
 const VERIFICATION = 40;
 const FEED_ID = 41;
 const PRICE = 73;
@@ -79,7 +80,10 @@ export function decodeMagicblockPrice(
 function observe(account: ChainAccount | null, nowSeconds: number): Observation | null {
   if (!account || !account.owner.equals(ORACLE_PROGRAM)) return null;
   const { data } = account;
-  if (data.length !== ACCOUNT_LENGTH || data[VERIFICATION] !== 1) return null;
+  if (data.length !== ORIGINAL_ACCOUNT_LENGTH && data.length !== RESIZED_ACCOUNT_LENGTH) {
+    return null;
+  }
+  if (data[VERIFICATION] !== 1) return null;
   if (DISCRIMINATOR.some((byte, at) => data[at] !== byte)) return null;
   if (!Buffer.from(data.subarray(FEED_ID, FEED_ID + 32)).equals(MAGICBLOCK_SOL_USD.toBuffer())) {
     return null;
